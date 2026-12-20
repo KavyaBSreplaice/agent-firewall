@@ -28,12 +28,13 @@ Normal work runs without prompts: `npm test`, `git`, editing files, `rm -rf buil
 ## Install
 
 ```sh
-git clone https://github.com/KavyaBSreplaice/agent-firewall ~/.agent-firewall
-node ~/.agent-firewall/install.js            # adds a PreToolUse hook to ~/.claude/settings.json
-node ~/.agent-firewall/install.js --uninstall
+curl -fsSL https://raw.githubusercontent.com/KavyaBSreplaice/agent-firewall/main/install.sh | bash
 ```
 
-Needs Node 18+. Your old settings are backed up to `~/.claude/settings.json.bak-agent-firewall`.
+That's it: restart Claude Code. It adds a `PreToolUse` hook to `~/.claude/settings.json` and downloads the
+Rattle core (on macOS it runs in Docker). Uninstall: `node ~/.agent-firewall/install.js --uninstall`.
+
+Needs Node 18+ and git. Your old settings are backed up to `~/.claude/settings.json.bak-agent-firewall`.
 
 Allow more hosts per project in `.agent-firewall.json`:
 

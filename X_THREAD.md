@@ -1,28 +1,31 @@
+<!-- Post ONLY after the Rattle proofs pass and the video is re-recorded with the Rattle core. -->
+
 1/
-AI agents run commands on your laptop. One prompt injection and it's `rm -rf ~` or your `.env` on someone's server.
+Your AI agent runs commands on your laptop. One poisoned README and it's `rm -rf ~` or your .env on someone's server.
 
-So I built agent-firewall: it checks every command Claude Code runs before it runs. 🛡️
+So I built agent-firewall: a security layer between Claude Code and your computer. One command to install. 🛡️
 
-[demo video: injection attempts getting blocked]
+[video]
 
 2/
-It blocks:
-• deletes/writes outside your project (even via ../ and symlinks)
+Every command, file read, write and web request Claude makes gets checked before it runs. Blocked:
+• deletes/writes outside your project (../, ~, symlinks)
 • reading .env, ~/.ssh, ~/.aws, keys
-• network calls to unknown hosts
-• anything it can't parse ($(), eval, bash -c): when in doubt, block
+• uploads to unknown hosts
+• anything it can't parse ($(), eval, bash -c)
 
 3/
-The fun part: the path rules are also written in Rattle, Anthropic's new language where code ships with a machine-checked proof.
+The path rules run on Rattle, Anthropic's new language where code ships with a machine-checked proof.
 
-The proof says: may_write returns true EXACTLY when the normalised path is inside your project. No ../ trick exists.
+The proof: the core says "allowed" EXACTLY when the path, after resolving every ../ and //, is inside your project.
 
 4/
-Being honest about what's NOT proven: the shell parser, symlinks, and Rattle itself is a research preview.
-So this is "core rules proven", not "unbreakable".
+Honest part: the shell parser isn't proven, and Rattle is a research preview. This is "core rules proven", not "unhackable". Use it as one layer.
 
 5/
-It even blocked me while I was building it 😅 (my own heredoc command)
+It blocked me 4 times while I was building it 😅
 
-Install in 2 lines, MIT, open source:
-[repo link in reply]
+Install:
+curl -fsSL https://raw.githubusercontent.com/KavyaBSreplaice/agent-firewall/main/install.sh | bash
+
+Repo 👇
