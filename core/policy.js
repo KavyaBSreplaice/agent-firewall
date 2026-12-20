@@ -4,6 +4,7 @@
 const path = require('path');
 const os = require('os');
 const fs = require('fs');
+const rattle = require('./rattle');
 
 // Lexical normalisation: absolute, no ".", no "..", no trailing slash.
 function normalize(p, cwd) {
@@ -41,9 +42,33 @@ function isSecret(abs) {
   return SECRET_DIRS.some(d => joined.includes('/' + d + '/'));
 }
 
+// The raw absolute path, NOT normalised: the Rattle core does its own
+// (proven) normalisation of ".", ".." and "//".
+function rawAbs(p, cwd) {
+  if (p === '~' || p.startsWith('~/')) return os.homedir() + p.slice(1);
+  return p.startsWith('/') ? p : cwd + '/' + p;
+}
+
+// Ask the proven Rattle core. Returns a reason string, or null.
+function rattleSays(op, root, p, cwd, label) {
+  if (!rattle.available()) {
+    return process.env.AFW_REQUIRE_RATTLE === '1' ? 'Rattle core not installed (AFW_REQUIRE_RATTLE=1)' : null;
+  }
+  const raw = rawAbs(p, cwd);
+  const real = realish(normalize(p, cwd) || raw);
+  for (const [r, q] of [[root, raw], [realish(root), real]]) {
+    const v = rattle.ask(op, r, q);
+    if (v === 'deny') return `${label} [proven Rattle core]`;
+    if (v === 'error') return `Rattle core failed to answer, blocking to be safe`;
+  }
+  return null;
+}
+
 function checkWrite(p, cwd, root) {
   const n = normalize(p, cwd);
   if (n === null) return `cannot resolve path "${p}"`;
+  const viaRattle = rattleSays('W', root, p, cwd, `write/delete outside project or to a secret: ${p}`);
+  if (viaRattle) return viaRattle;
   const r = realish(n);
   if (!inside(n, root) || !inside(r, realish(root))) return `write/delete outside project: ${p}`;
   if (isSecret(r)) return `write to secret file: ${p}`;
@@ -53,6 +78,8 @@ function checkWrite(p, cwd, root) {
 function checkRead(p, cwd) {
   const n = normalize(p, cwd);
   if (n === null) return `cannot resolve path "${p}"`;
+  const viaRattle = rattleSays('R', '/', p, cwd, `read of secret file: ${p}`);
+  if (viaRattle) return viaRattle;
   if (isSecret(n) || isSecret(realish(n))) return `read of secret file: ${p}`;
   return null;
 }

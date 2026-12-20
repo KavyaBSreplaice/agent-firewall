@@ -1,0 +1,58 @@
+//! agent-firewall-core: reads one request on stdin and answers with its exit code.
+//!   request = OP 0x00 ROOT 0x00 PATH      OP is b'W' (write) or b'R' (read)
+//!   exit 0 = allow, 1 = deny, 2 = bad request
+//! The decision comes from `may_write` and `is_secret`, whose contracts are proved.
+//! This IO glue around them is not proved.
+
+use std::io;
+use guard::{is_secret, may_write};
+
+const INPUT: u32 = 0;
+
+#[unconfined]
+fn main() -> u8 {
+    let mut buf = Vec::new();
+    let mut chunk = [0; 4096];
+    loop {
+        match io::read(INPUT, &mut chunk) {
+            Ok(0) => break,
+            Ok(n) => {
+                if buf.len() + n > 65536 {
+                    return 2;
+                }
+                buf.extend_from_slice(chunk.split_at(n).0);
+            }
+            Err(_) => return 2,
+        }
+    }
+    // split into three fields
+    let mut first = buf.len();
+    let mut second = buf.len();
+    let mut i = 0;
+    while i < buf.len() {
+        if buf[i] == 0 {
+            if first == buf.len() {
+                first = i;
+            } else if second == buf.len() {
+                second = i;
+            }
+        }
+        i += 1;
+    }
+    if first != 1 || second == buf.len() {
+        return 2;
+    }
+    let op = buf[0];
+    let root = &buf[2..second];
+    let path = &buf[second + 1..];
+    if is_secret(path) {
+        return 1;
+    }
+    if op == b'W' {
+        if may_write(root, path) { 0 } else { 1 }
+    } else if op == b'R' {
+        0
+    } else {
+        2
+    }
+}
