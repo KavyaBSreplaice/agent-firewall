@@ -1,0 +1,89 @@
+//! The proven core of agent-firewall.
+//! Paths are byte strings. Everything is decided on the lexically
+//! normalised list of path components ("." dropped, ".." pops, empty dropped).
+
+#![targets("x86_64-linux")]
+#![total]
+
+const SLASH: u8 = 47;
+const DOT: u8 = 46;
+
+/// Push one finished component onto the normalised stack.
+fn push_comp(stack: &mut Vec<Vec<u8>>, comp: Vec<u8>)
+    ensures { stack.new ≡ specs.step stack.old comp }
+{
+    let n = comp.len();
+    if n == 0 {
+        // "//" : nothing
+    } else if n == 1 && comp[0] == DOT {
+        // "." : nothing
+    } else if n == 2 && comp[0] == DOT && comp[1] == DOT {
+        stack.pop();
+    } else {
+        stack.push(comp);
+    }
+}
+
+/// The normalised components of an absolute path.
+pub fn canon(path: &[u8]) -> Vec<Vec<u8>>
+    ensures { result ≡ specs.canon path.now }
+{
+    let mut stack = Vec::new();
+    let mut cur = Vec::new();
+    for &b in path {
+        if b == SLASH {
+            push_comp(&mut stack, cur);
+            cur = Vec::new();
+        } else {
+            cur.push(b);
+        }
+    }
+    push_comp(&mut stack, cur);
+    stack
+}
+
+fn same(a: &[u8], b: &[u8]) -> bool
+    ensures { (result ≡ true) ↔ (a.now ≡ b.now) }
+{
+    a == b
+}
+
+/// Rule 1: a write is allowed only if the normalised path is the root
+/// or lies under it.
+pub fn may_write(root: &[u8], path: &[u8]) -> bool
+    ensures { (result ≡ true) ↔ specs.Under (specs.canon root.now) (specs.canon path.now) }
+{
+    let r = canon(root);
+    let p = canon(path);
+    if r.len() > p.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < r.len() {
+        if !same(&r[i], &p[i]) {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// Rule 2: reads of secret files are refused. A path is secret if any
+/// normalised component is a secret directory, or its last component is a
+/// secret file name.
+pub fn is_secret(path: &[u8]) -> bool
+    ensures { (result ≡ true) ↔ specs.Secret (specs.canon path.now) }
+{
+    let p = canon(path);
+    let mut i = 0;
+    while i < p.len() {
+        if specs_secret_dir(&p[i]) {
+            return true;
+        }
+        i += 1;
+    }
+    if p.len() > 0 && secret_file(&p[p.len() - 1]) {
+        return true;
+    }
+    false
+}
