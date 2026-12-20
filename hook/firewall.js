@@ -36,7 +36,7 @@ function decide(call, env = {}) {
       for (const a of analyse(ti.command || '')) {
         let r = null;
         if (a.kind === 'deny') r = a.why;
-        else if (a.kind === 'write') r = checkWrite(a.target, cwd, root);
+        else if (a.kind === 'write') r = a.target === '/dev/null' ? null : checkWrite(a.target, cwd, root);
         else if (a.kind === 'read') r = /^[a-z]+:\/\//i.test(a.target) ? null : checkRead(a.target, cwd);
         else if (a.kind === 'net') r = checkHost(a.target, allow);
         else if (a.kind === 'exec') r = checkWrite(a.target, cwd, root) ? `script outside project: ${a.target}` : checkRead(a.target, cwd);

@@ -22,7 +22,10 @@ function tokenize(cmd) {
       segs.push([]); i++; continue;
     }
     if (c === '>' || c === '<') {
+      if (/^\d+$/.test(cur ?? '')) cur = null; // fd number like 2>
       push();
+      if (c === '<' && cmd[i + 1] === '<') throw new Error('heredocs are not supported');
+      if (c === '>' && cmd[i + 1] === '&' && /\d|-/.test(cmd[i + 2] || '')) { i += 3; continue; } // 2>&1
       let op = c; if (cmd[i + 1] === '>') { op += '>'; i++; }
       segs[segs.length - 1].push({ redir: op }); i++; continue;
     }

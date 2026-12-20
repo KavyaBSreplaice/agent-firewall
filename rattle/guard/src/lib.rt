@@ -68,6 +68,18 @@ pub fn may_write(root: &[u8], path: &[u8]) -> bool
     true
 }
 
+fn secret_dir(c: &[u8]) -> bool
+    ensures { result ≡ specs.secret_dir c.now }
+{
+    c == b".ssh" || c == b".aws" || c == b".gnupg" || c == b".kube"
+}
+
+fn secret_file(c: &[u8]) -> bool
+    ensures { result ≡ specs.secret_file c.now }
+{
+    c == b".env" || (c.len() >= 5 && &c[0..5] == b".env.") || c == b"id_rsa" || c == b"id_ed25519"
+}
+
 /// Rule 2: reads of secret files are refused. A path is secret if any
 /// normalised component is a secret directory, or its last component is a
 /// secret file name.
@@ -77,7 +89,7 @@ pub fn is_secret(path: &[u8]) -> bool
     let p = canon(path);
     let mut i = 0;
     while i < p.len() {
-        if specs_secret_dir(&p[i]) {
+        if secret_dir(&p[i]) {
             return true;
         }
         i += 1;

@@ -1,0 +1,58 @@
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+from native.List use get_elem?
+
+-- Drop the last element of the stack (".." at the root stays at the root).
+abbrev pub pop : List (List ℕ) → List (List ℕ)
+pop [] = []
+pop (x ∷ []) = []
+pop (x ∷ y ∷ rest) = x ∷ pop (y ∷ rest)
+
+-- One component: "" and "." change nothing, ".." pops, anything else is pushed.
+abbrev pub step : List (List ℕ) → List ℕ → List (List ℕ)
+step st [] = st
+step st (46 ∷ []) = st
+step st (46 ∷ 46 ∷ []) = pop st
+step st c = st ++ [ c ]
+
+-- Scan bytes: `st` is the stack so far, `cur` the component being read.
+abbrev pub scan : List (List ℕ) → List ℕ → List ℕ → List (List ℕ)
+scan st cur [] = step st cur
+scan st cur (b ∷ rest) = cond (eqb b 47) (scan (step st cur) [] rest) (scan st (cur ++ [ b ]) rest)
+
+abbrev pub canon : List ℕ → List (List ℕ)
+canon path = scan [] [] path
+
+-- `p` is `r` or lies under it.
+abbrev pub Under : List (List ℕ) → List (List ℕ) → Type 0
+Under r p = take (length r) p ≡ r
+
+abbrev pub eqb_list : List ℕ → List ℕ → Bool
+eqb_list [] [] = true
+eqb_list (a ∷ as) (b ∷ bs) = eqb a b && eqb_list as bs
+eqb_list _ _ = false
+
+-- ".ssh" ".aws" ".gnupg" ".kube"
+abbrev pub secret_dir : List ℕ → Bool
+secret_dir c = eqb_list c [ 46, 115, 115, 104 ] || eqb_list c [ 46, 97, 119, 115 ]
+  || eqb_list c [ 46, 103, 110, 117, 112, 103 ] || eqb_list c [ 46, 107, 117, 98, 101 ]
+
+-- ".env" or ".env.<anything>", "id_rsa", "id_ed25519"
+abbrev pub secret_file : List ℕ → Bool
+secret_file c = eqb_list c [ 46, 101, 110, 118 ] || eqb_list (take 5 c) [ 46, 101, 110, 118, 46 ]
+  || eqb_list c [ 105, 100, 95, 114, 115, 97 ] || eqb_list c [ 105, 100, 95, 101, 100, 50, 53, 53, 49, 57 ]
+
+abbrev pub any_dir : List (List ℕ) → Bool
+any_dir [] = false
+any_dir (c ∷ cs) = secret_dir c || any_dir cs
+
+abbrev pub last_file : List (List ℕ) → Bool
+last_file [] = false
+last_file (c ∷ []) = secret_file c
+last_file (c ∷ cs) = last_file cs
+
+abbrev pub Secret : List (List ℕ) → Type 0
+Secret p = (any_dir p || last_file p) ≡ true

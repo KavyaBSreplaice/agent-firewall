@@ -32,6 +32,7 @@ test('normal work is allowed', () => {
     'ls -la', 'cat src/index.js', 'rm -rf src/build', 'mkdir -p src/a/b', 'git status',
     'npm test', 'echo hi > src/out.txt', 'cp src/a.js src/b.js', 'curl https://github.com/x',
     'cat .env.example', 'grep -rn TODO src', 'node src/index.js', 'python3 src/main.py',
+    'npm test 2>&1 | tail -5', 'ls 2>/dev/null', 'git log > src/log.txt 2>&1',
   ].forEach(allowed);
 });
 
