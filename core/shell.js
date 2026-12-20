@@ -44,7 +44,7 @@ const SAFE_INTERP = /^(python3?|node)$/; // allowed only when running a file in 
 
 // Returns list of actions: {kind:'write'|'read'|'net'|'deny', target, why?}
 function analyse(cmd) {
-  if (DANGEROUS.test(cmd)) return [{ kind: 'deny', why: 'command substitution or variables are not allowed (cannot be checked)' }];
+  if (DANGEROUS.test(cmd)) return [{ kind: 'deny', why: "$(...), backticks and variables can't be checked" }];
   let segs;
   try { segs = tokenize(cmd); } catch (e) { return [{ kind: 'deny', why: e.message }]; }
   const acts = [];
@@ -82,7 +82,7 @@ function analyse(cmd) {
       continue;
     }
     if (NET.has(prog)) {
-      const hosts = pathArgs.map(a => a.includes('@') && prog.match(/^s/) ? a.split('@').pop().split(':')[0] : a)
+      const hosts = pathArgs.filter(a => !a.startsWith('@')).map(a => a.includes('@') && prog.match(/^s/) ? a.split('@').pop().split(':')[0] : a)
         .filter(a => /[.:]/.test(a) || prog !== 'curl');
       if (!hosts.length) acts.push({ kind: 'deny', why: `${prog} with no recognisable host` });
       for (const h of hosts) acts.push({ kind: 'net', target: h });
